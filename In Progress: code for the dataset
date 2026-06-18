@@ -1,0 +1,15 @@
+#step 1- install tidyverse - tidyverse is a collection of packages that can be used to ease up the datacleaning process 
+install.packages("tidyverse")
+Los_Angeles_SB_Data<-read.csv("Listing_of_Active_Businesses_20260618.csv")
+summary(Los_Angeles_SB_Data)
+library(dplyr)
+library(stringr)
+#inside of the stringr package, there is a command called str_squish(). this command helps remove any extra spaces in manually entered columns 
+#dplyr provides data manipulation tools, like mutate and pipe %>%
+Los_Angeles_SB_Data%>% count(CITY, sort = TRUE)
+Los_Angeles_SB_Data <- Los_Angeles_SB_Data %>%
+  mutate(CITY = str_squish(CITY))
+Los_Angeles_SB_Data%>% count(CITY, sort = TRUE)
+library(rvest)
+Los_Angeles_SB_Data%>% count(ZIP.CODE, sort = TRUE)
+summary(Los_Angeles_SB_Data$ZIP.CODE)
