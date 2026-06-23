@@ -1,0 +1,271 @@
+#attempt to clean Los Angeles County Small Business Data
+list.files()
+LA_SB_Data<-read.csv("Listing_of_Active_Businesses_20260618.csv")
+View(LA_SB_Data)
+library(tidyverse)
+library(dplyr)
+library(stringr)
+summary(LA_SB_Data)
+?glimpse()
+glimpse(LA_SB_Data)
+#%>% is a pipe operator, takes whatever is on the leftside and feeds it directly into the first argument of the function on the rigtht side of it
+LA_SB_Data<- LA_SB_Data%>%mutate(CITY=str_squish(CITY))%>% mutate(CITY =str_to_title(CITY))
+#to see typos, use the sort(unique()) command 
+sort(unique(LA_SB_Data$CITY))
+#the command belows allows for sorting in alphabetical order
+LA_SB_Data<- LA_SB_Data%>%arrange(CITY)
+#we will be trying to use the maps package to access an official list of California cities 
+library(maps)
+official_ca_cities<-us.cities %>% filter(country.etc=="CA")%>% 
+  mutate(name =str_remove(name, "CA$"))%>% pull(name)
+View(official_ca_cities)
+#the command above generated a list of official california cities
+typo_check <- LA_SB_Data%>% distinct(CITY)%>% filter(!CITY %in% official_ca_cities)%>%
+  arrange(CITY)
+View(typo_check)
+#after doing this, we have over 3000 entries that are not affliated with an official city in california (not just in LA). I will now be reviewing the data via zipcodes to see if I can identify which entries of the full dataset are from within LA county 
+LA_SB_Data <- LA_SB_Data%>%mutate(ZIP.CODE= str_squish(ZIP.CODE))
+summary(LA_SB_Data$ZIP.CODE)
+#since many of the zipcode entries are in the format of extended zipcodes, I will be pulling the first 5 characters of each zipcode 
+LA_SB_Data<- LA_SB_Data%>%mutate(ZIP.CODE= str_sub(ZIP.CODE, start= 1, end =5))
+LA_County_ZIPCODES<-read.csv("ZIPCODES.CSV")
+View(LA_County_ZIPCODES)
+LA_SB_Data%>%count(ZIP.CODE, sort= TRUE)
+#we need to ensure that the zipcodes in the reference file are the same type as the ones in our dataset 
+is.character(LA_County_ZIPCODES)
+LA_County_ZIPCODES$Shape_Area<- NULL
+LA_County_ZIPCODES$Shape_Length<-NULL
+LA_County_ZIPCODES$OBJECTID<-NULL
+LA_County_ZIPCODES$ZIPCODE<-as.character(LA_County_ZIPCODES$ZIPCODE)
+LA_SB_Data<- LA_SB_Data%>%filter(ZIP.CODE %in% LA_County_ZIPCODES$ZIPCODE)
+View(LA_SB_Data)
+LA_SB_Data %>% count(CITY, sort = TRUE)
+library(dplyr)
+LA_SB_Data <- LA_SB_Data%>% mutate(CITY=case_match(CITY, "Los Angels"~"Los Angeles","Los Anegeles"~"Los Angeles","Los Aneles"~"Los Angeles","Los Angeles Ca"~"Los Angeles", 
+                                                  "Los Angeles, Ca"~"Los Angeles", "Los Angelees"~"Los Angeles","Los Ángeles"~"Los Angeles",
+                                                   "Losangeles"~"Los Angeles", .default=CITY))
+#Now we are going to sort the cities alphabetically 
+
+LA_SB_Data%>%
+  count(CITY)%>%
+  arrange(CITY)
+#now we are fixing all of the typos 
+LA_SB_Data <- LA_SB_Data%>% mutate(CITY=case_match(CITY, "Agoura"~"Agoura Hills","Bell Flower"~"Bellflower","Bell Garden"~"Bell Gardens"," Calabasas Hills"~ "Calabasas","Calabassas"~"Calabasas","Canoga Park,"~"Canoga Park", "Canyon Cntry"~"Canyon Country", "Castiac"~"Castaic","Culver"~"Culver City","Culvert City"~"Culver City", "Cy Of Indstry"~"City Of Industry", "Cy Of Industy"~"City Of Industry","E Los Angeles"~"East Los Angeles","El Monte Ca"~"El Monte", "Elizabeth Lk"~"Elizabeth Lake", .default = CITY))
+LA_SB_Data%>%
+count(CITY)%>%
+arrange(CITY) 
+LA_SB_Data<- LA_SB_Data%>% mutate(CITY=case_match(CITY, "calabasas Hills"~"Calabasas",
+                                      "Hacienda Hts"~"Hacienda Heights",
+                                      "Hawaiian Gdns"~"Hawaiian Gardens","Hawtorne"~"Hawthorne",
+                                      "Huntington Pk"~"Huntington Park","La Canada"~"La Canada Flintridge",
+                                      "Lake View Ter"~"Lake View Terrace", "Lakeview Terrace"~"Lake View Terrace",
+                                      "Lancater"~"Lancaster","Litterock"~"Little Rock","Los Anglees"~"Los Angeles","Los Angles"~"Los Angeles",
+                                   "Manhattan Bach"~"Manhattan Beach","Manhattan Bch"~"Manhattan Beach", "Marina Del Ray"~"Marina Del Rey","Marina Del Ry"~"Marina Del Rey","Marina Dl Rey"~"Marina Del Rey",
+                                   "Montenbello"~"Montebello","Monterrey Park"~"Monterey Park", .default=CITY))
+LA_SB_Data%>%count(CITY)%>%arrange(CITY)
+LA_SB_Data<- LA_SB_Data%>%mutate(CITY=case_match(CITY,"Woodland Hls"~"Woodland Hills","Wooodland Hills"~"Woodland Hills","Westlake Villaeg"~"Westlake Village","Westlake Vlg"~"Westlake Village","W Toluca Lake"~"West Toluca Lake","W Hollywood"~"West Hollywood",
+                                                 "Van Nnuys"~"Van Nuys","Valley Vlg"~"Valley Village","Valenca,"~"Valencia",
+                                                 "Stevenson Rch"~"Stevenson Ranch","Santa Fe Spgs"~"Santa Fe Springs","S Pasadena"~"South Pasadena",
+                                                 "S El Monte"~"South El Monte","Rowland Hghts"~"Rowland Heights","Rowland Hieghts"~"Rowland Heights",
+                                                 "Rch Palos Vrd"~"Rancho Palos Verdes","Paldale"~"Palmdale","Palmadale"~"Palmdale",
+                                                 "Pcfic Palsads"~"Pacific Palisades","Pacific Plsds"~"Pacific Palisades",
+                                                 "North Ridge"~"Northridge","Northirdge"~"Northridge",
+                                                 "N Hollywood"~"North Hollywood","N Orth Hollywood"~"North Hollywood","North Hollywoo"~"North Hollywood",
+                                                 "North Hils"~"North Hills", .default=CITY))
+LA_SB_Data%>%count(CITY)%>%arrange(CITY)
+LA_SB_Data<-LA_SB_Data%>%mutate(CITY=case_match(CITY, "Calabasas Hills"~"Calabasas","Chartsworth"~"Chatsworth",
+                                                "Little Rock"~"Littlerock","Pamldale"~"Palmdale", .default=CITY))
+LA_SB_Data%>%count(CITY)%>%arrange(CITY)
+#the last few commands were focused on cleaning out many prominent typos in the dataset. The next commands will be focused on merging LA CITY neighborhoods into Los Angeles
+is.character(LA_SB_Data$ZIP.CODE)
+LA_SB_Data<- LA_SB_Data%>%mutate(CITY=case_match(ZIP.CODE,
+                                                 "90071"~"Los Angeles",
+                                                 "91331"~"Los Angeles",
+                                                "90039" ~"Los Angeles",
+                                                "90074" ~"Los Angeles",
+                                                 "90049"~ "Los Angeles",                                                 "90077"~"Los Angeles",
+                                                "90077" ~"Los Angeles",
+                                                "90033" ~"Los Angeles",
+                                                "90045" ~"Los Angeles",
+                                                "90049" ~"Los Angeles",
+                                                "90003" ~"Los Angeles",
+                                                 "90068"~"Los Angeles",
+                                               "91330" ~"Los Angeles",
+                                                "90272"~"Los Angeles",
+                                                "90067"~"Los Angeles",
+                                               "90018" ~"Los Angeles",
+                                                "90015"~"Los Angeles",
+                                                "90007"~"Los Angeles",
+                                               "90018" ~"Los Angeles",
+                                               "90014" ~"Los Angeles",
+                                               "90015" ~"Los Angeles",
+                                               "90007" ~"Los Angeles",
+                                              "90018" ~"Los Angeles",
+                                               "90041" ~"Los Angeles",
+                                               "90026" ~"Los Angeles",
+                                             "90042" ~"Los Angeles", .default=CITY))
+LA_SB_Data%>%count(CITY)%>%arrange(CITY)
+LA_SB_Data<- LA_SB_Data%>%mutate(CITY=case_match(ZIP.CODE,
+                                                 "90026"~"Los Angeles",
+                                                "90012" ~"Los Angeles",
+                                                "91316/" ~"Los Angeles",
+                                                 "91416"~"Los Angeles",
+                                                 "91426"~"Los Angeles",
+                                                "91436" ~"Los Angeles",
+                                                "90036" ~"Los Angeles",
+                                                "90012" ~"Los Angeles",
+                                                 "90013"~"Los Angeles",
+                                                 "90057"~"Los Angeles",
+                                                 "90731"~"Los Angeles",
+                                                 "90017"~"Los Angeles",
+                                                "90042" ~"Los Angeles",
+                                                 "90065"~"Los Angeles",
+                                                 "91344"~"Los Angeles",
+                                                 "90037"~"Los Angeles",
+                                                "90039" ~"Los Angeles",
+                                                 "9004"~"Los Angeles",
+                                                "90020" ~"Los Angeles",
+                                                "91331" ~"Los Angeles",
+                                                "90027" ~"Los Angeles",  
+                                               "90028" ~"Los Angeles",
+                                                "90038"~"Los Angeles",
+                                               "90068" ~"Los Angeles",
+                                                "90078"~"Los Angeles",
+                                                "90006"~"Los Angeles",
+                                               "91352" ~"Los Angeles",
+                                               "90004" ~"Los Angeles",
+                                               "90031" ~"Los Angeles",
+                                               "90009" ~"Los Angeles", .default=CITY))
+LA_SB_Data%>%count(CITY)%>%arrange(CITY)                                            
+LA_SB_Data<- LA_SB_Data%>%mutate(CITY=case_match(ZIP.CODE,
+                                                 "90027"~"Los Angeles",
+                                                 "90021"~"Los Angeles",
+                                                 "90036"~"Los Angeles",
+                                                 "91345"~"Los Angeles",
+                                                 "91346"~"Los Angeles",
+                                                 "90031"~"Los Angeles",
+                                                 "91601"~"Los Angeles",
+                                                 "91602"~"Los Angeles",
+                                                "91603"~"Los Angeles",
+                                                "91604" ~"Los Angeles",
+                                                 "91605"~"Los Angeles",
+                                                 "91606"~"Los Angeles",
+                                                 "91607"~"Los Angeles",
+                                                "91608" ~"Los Angeles",
+                                                 "91609"~"Los Angeles",
+                                                 "91610"~"Los Angeles",
+                                                 "91611"~"Los Angeles",
+                                                 "91612"~"Los Angeles",
+                                                 "91614"~"Los Angeles",
+                                                 "91615"~"Los Angeles",
+                                                 "91616"~"Los Angeles",
+                                                 "91617"~"Los Angeles",
+                                                 "91618"~"Los Angeles",
+                                                 "91343"~"Los Angeles",
+                                                 "90004"~"Los Angeles",
+                                                 "90272"~"Los Angeles",
+                                                 "91331"~"Los Angeles",
+                                                 "91333"~"Los Angeles",
+                                                "91334"~"Los Angeles",
+                                                "90272"~"Los Angeles",
+                                                "90034"~"Los Angeles",
+                                               "91402" ~"Los Angeles",
+                                               "91412" ~"Los Angeles",
+                                               "90006" ~"Los Angeles",
+                                                "90291"~"Los Angeles",
+                                                "90293"~"Los Angeles",
+                                                "90094"~"Los Angeles",
+                                                "90035"~"Los Angeles",
+                                               "91352" ~"Los Angeles",
+                                               "90064" ~"Los Angeles",
+                                               "91335"~"Los Angeles",
+                                               "91337"~"Los Angeles",
+                                               "90019"~"Los Angeles",
+                                               "90005"~"Los Angeles",
+                                              "90010"~"Los Angeles",
+                                               "90020"~"Los Angeles",
+                                              "90072" ~"Los Angeles",
+                                              "90025" ~"Los Angeles",
+                                              "91352" ~"Los Angeles",
+                                              "91040" ~"Los Angeles",
+                                              "91401" ~"Los Angeles",
+                                              "91403" ~"Los Angeles",
+                                               "91411"~"Los Angeles",
+                                              "91413" ~"Los Angeles",
+                                              "91423" ~"Los Angeles",
+                                              "91607" ~"Los Angeles",
+                                             "90026" ~"Los Angeles",
+                                              "91602"~"Los Angeles",
+                                             "91604"~"Los Angeles",
+                                             "91607" ~"Los Angeles",
+                                            "91614" ~"Los Angeles", .default=CITY))
+LA_SB_Data%>%count(CITY)%>%arrange(CITY)                                            
+LA_SB_Data<- LA_SB_Data%>%mutate(CITY=case_match(ZIP.CODE,"91352"~"Los Angeles",
+                                                "91353" ~"Los Angeles",
+                                                 "91040"~"Los Angeles",
+                                                "91041" ~"Los Angeles",
+                                                "91356" ~"Los Angeles",
+                                                "91357" ~"Los Angeles",
+                                                "90015" ~"Los Angeles",
+                                               "90079"  ~"Los Angeles",
+                                                "90095" ~"Los Angeles",
+                                                "90089" ~"Los Angeles",
+                                                "91606" ~"Los Angeles",
+                                               "91607"  ~"Los Angeles",
+                                               "91617"  ~"Los Angeles",
+                                               "91316"  ~"Los Angeles",
+                                                "91423" ~"Los Angeles",
+                                               "91436"  ~"Los Angeles",
+                                               "91401"  ~"Los Angeles",
+                                               "91402"  ~"Los Angeles",
+                                               "91403"  ~"Los Angeles",
+                                               "91404"  ~"Los Angeles",
+                                               "91405"  ~"Los Angeles",
+                                               "91406"  ~"Los Angeles",
+                                               "91407"  ~"Los Angeles",
+                                                "91408" ~"Los Angeles",
+                                                "91409" ~"Los Angeles",
+                                                "91410" ~"Los Angeles",
+                                                "91411" ~"Los Angeles",
+                                               "91412"  ~"Los Angeles",
+                                               "91413"  ~"Los Angeles",
+                                                "90029" ~"Los Angeles",
+                                               "91602"~"Los Angeles",
+                                              "91367"~"Los Angeles",
+                                               "90057"  ~"Los Angeles",
+                                               "90025"  ~"Los Angeles",
+                                                "90045" ~"Los Angeles",
+                                               "90062"  ~"Los Angeles",
+                                               "90038"  ~"Los Angeles",
+                                               "90744"  ~"Los Angeles",
+                                               "90748"  ~"Los Angeles",
+                                               "90010"  ~"Los Angeles",
+                                               "90036"  ~"Los Angeles",
+                                              "91306"   ~"Los Angeles", .default=CITY))
+LA_SB_Data%>%count(CITY)%>%arrange(CITY)                                                                                          
+LA_SB_Data%>%count(ZIP.CODE)
+LA_SB_Data<- LA_SB_Data%>% filter(!ZIP.CODE %in% c("90623","90630","91709","92397","91361","91362","93243","93523"))                                                                                      
+LA_SB_Data%>%count(ZIP.CODE)                                                 
+LA_SB_Data%>%count(CITY)%>%arrange(CITY)
+is.character(LA_SB_Data$COUNCIL.DISTRICT)
+LA_SB_Data$COUNCIL.DISTRICT<-as.character(LA_SB_Data$COUNCIL.DISTRICT)
+LA_SB_Data%>%count(COUNCIL.DISTRICT)
+LA_SB_Data<- LA_SB_Data%>%mutate(CITY =case_when(COUNCIL.DISTRICT %in% 1:15~"Los Angeles", TRUE~CITY))
+LA_SB_Data%>%count(CITY)%>%arrange(CITY)
+LA_SB_Data%>%count(CITY, sort=TRUE)
+LA_SB_Data<-LA_SB_Data%>%mutate(CITY=case_match(CITY, "Wilmington"~"Los Angeles","Westwood"~"Los Angeles",
+                                                "Studio City"~"Los Angeles","Panorama City"~"Los Angeles","Fairfax"~"Los Angeles",
+                                                "Watts"~"Los Angeles","Venice"~"Los Angeles", .default=CITY))
+LA_SB_Data<-LA_SB_Data%>%mutate(CITY=case_match(CITY, "Lake View Terrace"~"Los Angeles","Rancho Cascades"~"Los Angeles","Sherwood Forest"~"Los Angeles", .default=CITY))
+LA_SB_Data%>%count(CITY, sort=TRUE)
+LA_SB_Data<-LA_SB_Data%>%mutate(CITY=case_match(CITY, "Northridge"~"Los Angeles","Chatsworth"~"Los Angeles","Woodland Hills"~"Los Angeles", "Valencia"~"Santa Clarita","Canyon Country"~"Santa Clarita",.default=CITY))
+LA_SB_Data%>%count(CITY, sort=TRUE)
+LA_SB_Data<-LA_SB_Data%>%mutate(CITY=case_match(CITY, "Sylmar"~"Los Angeles","Canoga Park"~"Los Angeles", "West Hills"~ "Los Angeles","Porter Ranch"~"Los Angeles","Harbor City"~"Los Angeles", "Newhall"~"Santa Clarita", .default=CITY))
+LA_SB_Data<-LA_SB_Data%>%mutate(CITY=case_match(CITY, "Tujunga"~"Los Angeles","San Pedro"~"Los Angeles","Saugus"~"Santa Clarita", .default=CITY))
+LA_SB_Data<-LA_SB_Data%>%mutate(CITY=case_match(CITY, "Phillips Ranch"~"Pomona","Flintridge"~"La Canada Flintridge", "Lamirada"~"La Mirada","Bearblossom"~"Pearblossom", .default=CITY))
+LA_SB_Data<-LA_SB_Data%>% filter(!CITY %in% c("Lincolinshire"))
+LA_SB_Data%>%count(CITY, sort=TRUE)
+LA_SB_Data<-LA_SB_Data%>%filter(!CITY %in% c(""))
+LA_SB_Data%>%count(CITY, sort=TRUE)
+View(LA_SB_Data)
+write.csv(LA_SB_Data, "LA_SB_Cleaned_Data.csv", row.names = FALSE)
